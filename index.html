@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CSL503 Grade Calculator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f1f5fa;
+        color: #17233c;
+        font-family: system-ui, sans-serif;
+      }
+
+      main {
+        max-width: 800px;
+        margin: auto;
+        padding: 24px 16px;
+      }
+
+      h1 {
+        margin: 8px 0;
+        font-size: 30px;
+      }
+
+      p,
+      small,
+      label {
+        color: #64748b;
+      }
+
+      header {
+        margin-bottom: 24px;
+      }
+
+      .hero {
+        margin-bottom: 20px;
+        padding: 24px;
+        border-radius: 18px;
+        background: linear-gradient(125deg, #14264a, #294d89);
+        color: white;
+      }
+
+      .score {
+        font-size: 52px;
+        font-weight: 750;
+        letter-spacing: -2px;
+      }
+
+      .track {
+        height: 9px;
+        margin-top: 14px;
+        overflow: hidden;
+        border-radius: 20px;
+        background: #ffffff30;
+      }
+
+      .fill {
+        height: 100%;
+        background: #72e4c0;
+        transition: width 0.2s;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .panel {
+        margin-bottom: 14px;
+        padding: 18px;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: white;
+      }
+
+      .heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 16px;
+        font-weight: 650;
+      }
+
+      .weight {
+        padding: 5px 8px;
+        border-radius: 6px;
+        background: #eef2f7;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        align-items: end;
+        gap: 10px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 12px;
+      }
+
+      input {
+        width: 100%;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        color: inherit;
+        font: inherit;
+      }
+
+      input:focus {
+        outline: 2px solid #7599dc;
+      }
+
+      .weighted {
+        padding: 8px 0;
+        color: #24569e;
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      .error {
+        margin-top: 6px;
+        color: #b91c1c;
+        font-size: 12px;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+      }
+
+      button {
+        flex: 1;
+        padding: 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: white;
+        color: #243c62;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #e2e8f0;
+      }
+
+      footer {
+        margin-top: 24px;
+        color: #64748b;
+        font-size: 12px;
+        text-align: center;
+      }
+
+      @media (max-width: 620px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        h1 {
+          font-size: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <small>ACADEMIC TOOLS</small>
+        <h1>CSL503 Grade Calculator</h1>
+        <p>Calculate your weighted semester marks.</p>
+      </header>
+
+      <section class="hero">
+        <div>FINAL WEIGHTED SCORE</div>
+        <div><span class="score" id="total" aria-live="polite">0.00</span> / 100</div>
+        <div class="track">
+          <div class="fill" id="bar"></div>
+        </div>
+      </section>
+
+      <div class="grid" id="components"></div>
+
+      <div class="actions">
+        <button id="reset">Reset marks</button>
+        <button id="defaults">Restore defaults</button>
+      </div>
+
+      <footer>CSL503 · Weighted grading system · Numerical marks only</footer>
+    </main>
+
+    <script>
+      const data = [
+        ["Mid Semester", 35, 70],
+        ["End Semester", 45, 100],
+        ["Lab", 10, 200],
+        ["Quizzes & Lab Assignments", 10, 900],
+      ];
+      const $ = (id) => document.getElementById(id);
+
+      $("components").innerHTML = data
+        .map(
+          ([name, weight, maximum], index) => `
+            <section class="panel">
+              <div class="heading">
+                <span>${name}</span>
+                <span class="weight">${weight}%</span>
+              </div>
+              <div class="fields">
+                <div>
+                  <label for="o${index}">Obtained</label>
+                  <input id="o${index}" type="number" min="0" step="any" value="0">
+                </div>
+                <div>
+                  <label for="m${index}">Maximum</label>
+                  <input id="m${index}" type="number" min="0.01" step="any" value="${maximum}">
+                </div>
+                <div>
+                  <label>Weighted</label>
+                  <div class="weighted" id="w${index}"></div>
+                </div>
+              </div>
+              <div class="error" id="e${index}"></div>
+            </section>
+          `,
+        )
+        .join("");
+
+      function update() {
+        let total = 0;
+        let valid = true;
+
+        data.forEach((item, index) => {
+          const obtained = $(`o${index}`).valueAsNumber;
+          const maximum = $(`m${index}`).valueAsNumber;
+          const isValid =
+            Number.isFinite(obtained) &&
+            Number.isFinite(maximum) &&
+            maximum > 0 &&
+            obtained >= 0 &&
+            obtained <= maximum;
+          const score = isValid ? (obtained / maximum) * item[1] : 0;
+
+          valid = valid && isValid;
+          $(`w${index}`).textContent = isValid ? score.toFixed(2) : "—";
+          $(`e${index}`).textContent = isValid
+            ? ""
+            : "Enter valid marks between zero and maximum.";
+          total += score;
+        });
+
+        $("total").textContent = valid ? total.toFixed(2) : "—";
+        $("bar").style.width = `${valid ? total : 0}%`;
+      }
+
+      document.querySelectorAll("input").forEach((input) => {
+        input.addEventListener("input", update);
+      });
+
+      $("reset").onclick = () => {
+        data.forEach((_, index) => {
+          $(`o${index}`).value = 0;
+        });
+        update();
+      };
+
+      $("defaults").onclick = () => {
+        data.forEach((item, index) => {
+          $(`o${index}`).value = 0;
+          $(`m${index}`).value = item[2];
+        });
+        update();
+      };
+
+      update();
+    </script>
+  </body>
+</html>
